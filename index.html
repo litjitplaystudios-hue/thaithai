@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>ทายไทย...อะไรเอ่ย? | What's the Thai Word?</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: linear-gradient(180deg, #2d1654 0%, #6d3b7d 45%, #e68a5c 100%);
+      font-family: "Leelawadee UI", "Noto Sans Thai", system-ui, sans-serif;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #unity-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #unity-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #2d1654;
+    }
+    #loading-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      background: radial-gradient(circle at 50% 35%, #5b2e8a 0%, #261245 100%);
+      color: #fff8e7;
+      z-index: 10;
+      transition: opacity 0.35s ease;
+    }
+    #loading-title {
+      font-size: clamp(26px, 5vw, 40px);
+      font-weight: 800;
+      color: #ffe27a;
+      text-shadow: 0 3px 12px rgba(0,0,0,0.45);
+    }
+    #loading-sub {
+      font-size: 16px;
+      color: #ebd8ff;
+    }
+    #progress-track {
+      width: min(320px, 78vw);
+      height: 14px;
+      background: rgba(255,255,255,0.18);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 2px solid rgba(255,226,122,0.55);
+    }
+    #progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #ffe27a, #f5a623);
+      transition: width 0.15s ease;
+    }
+  </style>
+</head>
+<body>
+  <div id="unity-container">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+  </div>
+  <div id="loading-overlay">
+    <div id="loading-title">ทายไทย...อะไรเอ่ย?</div>
+    <div id="loading-sub">กำลังเตรียมกระดานคำศัพท์...</div>
+    <div id="progress-track"><div id="progress-fill"></div></div>
+  </div>
+  <script>
+    const canvas = document.querySelector("#unity-canvas");
+    const overlay = document.querySelector("#loading-overlay");
+    const progressFill = document.querySelector("#progress-fill");
+    const loadingSub = document.querySelector("#loading-sub");
+
+    const buildUrl = "Build";
+    const loaderUrl = buildUrl + "/WebGL.loader.js";
+    const config = {
+      dataUrl: buildUrl + "/WebGL.data.unityweb",
+      frameworkUrl: buildUrl + "/WebGL.framework.js.unityweb",
+      codeUrl: buildUrl + "/WebGL.wasm.unityweb",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "LITJITPLAY STUDIOS",
+      productName: "KhamThai",
+      productVersion: "1.0.0",
+      matchWebGLToCanvasSize: true,
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+    };
+
+    const script = document.createElement("script");
+    script.src = loaderUrl;
+    script.onload = () => {
+      createUnityInstance(canvas, config, (progress) => {
+        const pct = Math.round(progress * 100);
+        progressFill.style.width = pct + "%";
+        loadingSub.textContent = "กำลังโหลดเกม... " + pct + "%";
+      }).then(() => {
+        overlay.style.opacity = "0";
+        setTimeout(() => overlay.remove(), 380);
+      }).catch((err) => {
+        loadingSub.textContent = "โหลดเกมไม่สำเร็จ: " + err;
+      });
+    };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>

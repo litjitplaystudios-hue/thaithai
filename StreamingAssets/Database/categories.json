@@ -1,0 +1,120 @@
+{
+  "game": "ทายไทย...อะไรเอ่ย?",
+  "englishName": "What's the Thai Word?",
+  "databaseVersion": "2.0.0",
+  "schemaVersion": 1,
+  "categories": [
+    {
+      "id": "thai_food",
+      "displayName": "อาหารไทย",
+      "file": "thai_food_200.json",
+      "entryCount": 200,
+      "enabled": true
+    },
+    {
+      "id": "thai_provinces",
+      "displayName": "จังหวัดของไทย",
+      "file": "thai_provinces_77.json",
+      "entryCount": 77,
+      "enabled": true
+    },
+    {
+      "id": "thai_animals",
+      "displayName": "สัตว์",
+      "file": "thai_animals.json",
+      "entryCount": 200,
+      "enabled": true
+    },
+    {
+      "id": "thai_fruits",
+      "displayName": "ผลไม้",
+      "file": "thai_fruits.json",
+      "entryCount": 100,
+      "enabled": true
+    },
+    {
+      "id": "thai_drinks",
+      "displayName": "เครื่องดื่ม",
+      "file": "thai_drinks_100.json",
+      "entryCount": 109,
+      "enabled": true
+    },
+    {
+      "id": "thai_flowers_trees",
+      "displayName": "ดอกไม้และต้นไม้",
+      "file": "thai_flowers_trees_100.json",
+      "entryCount": 106,
+      "enabled": true
+    },
+    {
+      "id": "thai_vehicles",
+      "displayName": "ยานพาหนะ",
+      "file": "thai_vehicles_100.json",
+      "entryCount": 109,
+      "enabled": true
+    },
+    {
+      "id": "thai_household",
+      "displayName": "ของใช้ในบ้าน",
+      "file": "thai_household_100.json",
+      "entryCount": 100,
+      "enabled": true
+    },
+    {
+      "id": "thai_tech",
+      "displayName": "เทคโนโลยี",
+      "file": "thai_tech_100.json",
+      "entryCount": 100,
+      "enabled": true
+    },
+    {
+      "id": "thai_jobs",
+      "displayName": "อาชีพ",
+      "file": "thai_jobs_100.json",
+      "entryCount": 100,
+      "enabled": true
+    },
+    {
+      "id": "thai_landmarks",
+      "displayName": "สถานที่สำคัญในไทย",
+      "file": "thai_landmarks_100.json",
+      "entryCount": 100,
+      "enabled": true
+    },
+    {
+      "id": "thai_festivals",
+      "displayName": "เทศกาลและประเพณี",
+      "file": "thai_festivals_100.json",
+      "entryCount": 100,
+      "enabled": true
+    },
+    {
+      "id": "thai_sports",
+      "displayName": "กีฬา",
+      "file": "thai_sports_100.json",
+      "entryCount": 100,
+      "enabled": true
+    },
+    {
+      "id": "thai_movies_series",
+      "displayName": "หนัง ละคร ซีรีส์",
+      "file": "thai_movies_series_100.json",
+      "entryCount": 105,
+      "enabled": true
+    },
+    {
+      "id": "thai_music",
+      "displayName": "เพลงและดนตรี",
+      "file": "thai_music_100.json",
+      "entryCount": 105,
+      "enabled": true
+    },
+    {
+      "id": "thai_games",
+      "displayName": "เกมการละเล่น",
+      "file": "thai_games_100.json",
+      "entryCount": 105,
+      "enabled": true
+    }
+  ]
+}
