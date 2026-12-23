@@ -95,6 +95,159 @@
     <canvas id="unity-canvas" tabindex="-1"></canvas>
   </div>
   <footer id="site-footer">©2026 LITJITPLAY Studios • All Rights Reserved</footer>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInAnonymously,
+      GoogleAuthProvider,
+      linkWithPopup,
+      signInWithPopup,
+      signOut as fbSignOut
+    } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAAAiXIJpC3YPGah1TOpcBKFG0Z8H5nU6s",
+      authDomain: "thaithai-ec2eb.firebaseapp.com",
+      databaseURL: "https://thaithai-ec2eb-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "thaithai-ec2eb",
+      storageBucket: "thaithai-ec2eb.firebasestorage.app",
+      messagingSenderId: "107533442818",
+      appId: "1:107533442818:web:a522857a0a1ec301e2ec1b",
+      measurementId: "G-ZPYHHF16Z4"
+    };
+
+    let auth = null;
+    let dispatcher = null;
+    let lastPayloadJson = null;
+    let anonAttempted = false;
+
+    function emit(method, payload) {
+      if (typeof dispatcher === "function") {
+        try { dispatcher(method, payload || ""); } catch (e) {}
+      }
+    }
+
+    async function publishUser(user) {
+      if (!user) return;
+      let token = "";
+      try { token = await user.getIdToken(); } catch (e) {}
+      const payload = {
+        uid: user.uid || "",
+        isAnonymous: !!user.isAnonymous,
+        displayName: user.displayName || "",
+        email: user.email || "",
+        idToken: token,
+        isSignedIn: true
+      };
+      lastPayloadJson = JSON.stringify(payload);
+      emit("OnJsAuthStateChanged", lastPayloadJson);
+    }
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      onAuthStateChanged(auth, async (user) => {
+        if (user) {
+          await publishUser(user);
+        } else if (!anonAttempted) {
+          anonAttempted = true;
+          try {
+            await signInAnonymously(auth);
+          } catch (err) {
+            // Anonymous auth may not be enabled yet; Unity falls back gracefully to local Guest ID
+            console.warn("[KhamThaiAuth] Anonymous sign-in skipped:", err && err.code ? err.code : err);
+          }
+        }
+      });
+    } catch (initErr) {
+      console.warn("[KhamThaiAuth] Firebase init warning:", initErr);
+    }
+
+    window.KhamThaiAuth = {
+      attach(fn) {
+        dispatcher = fn;
+        if (lastPayloadJson) {
+          emit("OnJsAuthStateChanged", lastPayloadJson);
+        } else if (auth && auth.currentUser) {
+          publishUser(auth.currentUser);
+        }
+      },
+      async signInWithGoogle() {
+        if (!auth) {
+          emit("OnJsAuthError", "ไม่สามารถเชื่อมต่อ Firebase Auth ได้ในขณะนี้");
+          return;
+        }
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        try {
+          if (auth.currentUser && auth.currentUser.isAnonymous) {
+            try {
+              const linked = await linkWithPopup(auth.currentUser, provider);
+              await publishUser(linked.user);
+              return;
+            } catch (linkErr) {
+              const code = linkErr && linkErr.code ? linkErr.code : "";
+              if (code === "auth/credential-already-in-use" || code === "auth/email-already-in-use") {
+                const signed = await signInWithPopup(auth, provider);
+                await publishUser(signed.user);
+                return;
+              }
+              throw linkErr;
+            }
+          } else {
+            const res = await signInWithPopup(auth, provider);
+            await publishUser(res.user);
+          }
+        } catch (err) {
+          const code = err && err.code ? err.code : "";
+          if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+            emit("OnJsAuthError", "ยกเลิกการเข้าสู่ระบบด้วย Google");
+          } else if (code === "auth/popup-blocked") {
+            emit("OnJsAuthError", "เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กรุณาอนุญาตป๊อปอัปแล้วลองใหม่");
+          } else if (code === "auth/unauthorized-domain") {
+            emit("OnJsAuthError", "โดเมนนี้ยังไม่ได้เพิ่มใน Authorized domains ของ Firebase");
+          } else if (code === "auth/operation-not-allowed") {
+            emit("OnJsAuthError", "ยังไม่ได้เปิดใช้งาน Google Sign-in ใน Firebase Console");
+          } else {
+            emit("OnJsAuthError", "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+          }
+        }
+      },
+      async signOut() {
+        if (!auth) return;
+        try {
+          anonAttempted = false;
+          lastPayloadJson = null;
+          await fbSignOut(auth);
+        } catch (err) {
+          emit("OnJsAuthError", "ออกจากระบบไม่สำเร็จ");
+        }
+      },
+      copyText(text) {
+        const val = text || "";
+        const done = () => emit("OnJsClipboardCopied", val);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(done).catch(() => {
+            try {
+              const ta = document.createElement("textarea");
+              ta.value = val;
+              ta.style.position = "fixed";
+              ta.style.opacity = "0";
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand("copy");
+              document.body.removeChild(ta);
+            } catch (e) {}
+            done();
+          });
+        } else {
+          done();
+        }
+      }
+    };
+  </script>
   <div id="loading-overlay">
     <div id="loading-title">ทายไทย...อะไรเอ่ย?</div>
     <div id="loading-sub">กำลังเตรียมกระดานคำศัพท์...</div>
