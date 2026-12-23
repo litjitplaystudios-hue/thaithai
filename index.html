@@ -308,6 +308,21 @@
     <div id="progress-track"><div id="progress-fill"></div></div>
   </div>
   <script>
+    // Guard against Unity 6 WebGL mobile keyboard calling setSelectionRange on <input type="email"> (Chrome/Safari InvalidStateError)
+    (function () {
+      const origSetSel = HTMLInputElement.prototype.setSelectionRange;
+      if (typeof origSetSel === "function") {
+        HTMLInputElement.prototype.setSelectionRange = function (start, end, dir) {
+          try {
+            return origSetSel.call(this, start, end, dir);
+          } catch (e) {
+            if (e && e.name === "InvalidStateError") return;
+            throw e;
+          }
+        };
+      }
+    })();
+
     const canvas = document.querySelector("#unity-canvas");
     const overlay = document.querySelector("#loading-overlay");
     const progressFill = document.querySelector("#progress-fill");
