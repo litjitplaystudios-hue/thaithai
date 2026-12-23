@@ -95,6 +95,14 @@
     <canvas id="unity-canvas" tabindex="-1"></canvas>
   </div>
   <footer id="site-footer">©2026 LITJITPLAY Studios • All Rights Reserved</footer>
+  <div id="google-auth-sheet" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(16,6,32,0.78);align-items:center;justify-content:center;padding:16px;">
+    <div style="width:min(360px,92vw);background:linear-gradient(180deg,#4c227a 0%,#2d1252 100%);border:2px solid #ffd54f;border-radius:20px;padding:22px 20px;text-align:center;color:#fff;box-shadow:0 12px 36px rgba(0,0,0,0.55);">
+      <div style="font-size:19px;font-weight:700;color:#ffe27a;margin-bottom:8px;">เข้าสู่ระบบด้วย Google</div>
+      <div id="google-auth-sheet-msg" style="font-size:13.5px;color:#eadcff;line-height:1.45;margin-bottom:16px;">กดปุ่มด้านล่างเพื่อเปิดหน้าต่างยืนยันตัวตนกับ Google</div>
+      <button id="google-auth-go-btn" type="button" style="width:100%;padding:12px 16px;border:none;border-radius:999px;background:linear-gradient(180deg,#42b0ff 0%,#1473e6 100%);color:#fff;font-size:15px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,0.3);margin-bottom:10px;">ดำเนินการต่อด้วย Google</button>
+      <button id="google-auth-cancel-btn" type="button" style="width:100%;padding:9px 16px;border:1px solid rgba(255,255,255,0.28);border-radius:999px;background:rgba(255,255,255,0.1);color:#eadcff;font-size:13.5px;font-weight:600;cursor:pointer;">ยกเลิก</button>
+    </div>
+  </div>
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
     import {
@@ -104,6 +112,7 @@
       GoogleAuthProvider,
       linkWithPopup,
       signInWithPopup,
+      signInWithCredential,
       signOut as fbSignOut
     } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
@@ -122,6 +131,20 @@
     let dispatcher = null;
     let lastPayloadJson = null;
     let anonAttempted = false;
+
+    const authSheet = document.getElementById("google-auth-sheet");
+    const authSheetMsg = document.getElementById("google-auth-sheet-msg");
+    const authGoBtn = document.getElementById("google-auth-go-btn");
+    const authCancelBtn = document.getElementById("google-auth-cancel-btn");
+
+    function showAuthSheet(msg) {
+      if (!authSheet) return;
+      if (authSheetMsg && msg) authSheetMsg.textContent = msg;
+      authSheet.style.display = "flex";
+    }
+    function hideAuthSheet() {
+      if (authSheet) authSheet.style.display = "none";
+    }
 
     function emit(method, payload) {
       if (typeof dispatcher === "function") {
@@ -145,6 +168,76 @@
       emit("OnJsAuthStateChanged", lastPayloadJson);
     }
 
+    async function runGooglePopupFlow(fromDomClick) {
+      if (!auth) {
+        emit("OnJsAuthError", "ไม่สามารถเชื่อมต่อ Firebase Auth ได้ในขณะนี้");
+        return;
+      }
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      try {
+        if (auth.currentUser && auth.currentUser.isAnonymous) {
+          try {
+            const linked = await linkWithPopup(auth.currentUser, provider);
+            hideAuthSheet();
+            await publishUser(linked.user);
+            return;
+          } catch (linkErr) {
+            const code = linkErr && linkErr.code ? linkErr.code : "";
+            if (code === "auth/credential-already-in-use" || code === "auth/email-already-in-use") {
+              // Reuse the OAuth credential directly (avoids opening a 2nd popup after await!)
+              const cred = GoogleAuthProvider.credentialFromError(linkErr);
+              if (cred) {
+                const signed = await signInWithCredential(auth, cred);
+                hideAuthSheet();
+                await publishUser(signed.user);
+                return;
+              }
+            }
+            throw linkErr;
+          }
+        } else {
+          const res = await signInWithPopup(auth, provider);
+          hideAuthSheet();
+          await publishUser(res.user);
+        }
+      } catch (err) {
+        const code = err && err.code ? err.code : "unknown";
+        console.warn("[KhamThaiAuth] Google sign-in error:", code, err && err.message ? err.message : err);
+        if (code === "auth/popup-blocked" && !fromDomClick) {
+          // Unity button click ran inside requestAnimationFrame; open real DOM button for synchronous gesture
+          showAuthSheet("เบราว์เซอร์ต้องให้กดยืนยันโดยตรง เพื่อเปิดหน้าต่างล็อกอิน Google");
+          return;
+        }
+        hideAuthSheet();
+        if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+          emit("OnJsAuthError", "ยกเลิกการเข้าสู่ระบบด้วย Google");
+        } else if (code === "auth/popup-blocked") {
+          emit("OnJsAuthError", "เบราว์เซอร์บล็อกป๊อปอัป กรุณาอนุญาตป๊อปอัปสำหรับเว็บนี้แล้วลองใหม่");
+        } else if (code === "auth/unauthorized-domain") {
+          const host = window.location.hostname || "";
+          const tip = host === "127.0.0.1"
+            ? "127.0.0.1 ยังไม่ได้อนุญาต ลองเปิดที่ http://localhost:8088 หรือเพิ่มใน Firebase"
+            : `โดเมน ${host} ยังไม่ได้เพิ่มใน Authorized domains ของ Firebase`;
+          emit("OnJsAuthError", tip);
+        } else if (code === "auth/operation-not-allowed") {
+          emit("OnJsAuthError", "ยังไม่ได้เปิดใช้งาน Google Sign-in ใน Firebase Console");
+        } else {
+          emit("OnJsAuthError", `เข้าสู่ระบบไม่สำเร็จ (${code})`);
+        }
+      }
+    }
+
+    if (authGoBtn) {
+      authGoBtn.addEventListener("click", () => runGooglePopupFlow(true));
+    }
+    if (authCancelBtn) {
+      authCancelBtn.addEventListener("click", () => {
+        hideAuthSheet();
+        emit("OnJsAuthError", "ยกเลิกการเข้าสู่ระบบด้วย Google");
+      });
+    }
+
     try {
       const app = initializeApp(firebaseConfig);
       auth = getAuth(app);
@@ -156,7 +249,6 @@
           try {
             await signInAnonymously(auth);
           } catch (err) {
-            // Anonymous auth may not be enabled yet; Unity falls back gracefully to local Guest ID
             console.warn("[KhamThaiAuth] Anonymous sign-in skipped:", err && err.code ? err.code : err);
           }
         }
@@ -174,46 +266,8 @@
           publishUser(auth.currentUser);
         }
       },
-      async signInWithGoogle() {
-        if (!auth) {
-          emit("OnJsAuthError", "ไม่สามารถเชื่อมต่อ Firebase Auth ได้ในขณะนี้");
-          return;
-        }
-        const provider = new GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: "select_account" });
-        try {
-          if (auth.currentUser && auth.currentUser.isAnonymous) {
-            try {
-              const linked = await linkWithPopup(auth.currentUser, provider);
-              await publishUser(linked.user);
-              return;
-            } catch (linkErr) {
-              const code = linkErr && linkErr.code ? linkErr.code : "";
-              if (code === "auth/credential-already-in-use" || code === "auth/email-already-in-use") {
-                const signed = await signInWithPopup(auth, provider);
-                await publishUser(signed.user);
-                return;
-              }
-              throw linkErr;
-            }
-          } else {
-            const res = await signInWithPopup(auth, provider);
-            await publishUser(res.user);
-          }
-        } catch (err) {
-          const code = err && err.code ? err.code : "";
-          if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-            emit("OnJsAuthError", "ยกเลิกการเข้าสู่ระบบด้วย Google");
-          } else if (code === "auth/popup-blocked") {
-            emit("OnJsAuthError", "เบราว์เซอร์บล็อกหน้าต่างป๊อปอัป กรุณาอนุญาตป๊อปอัปแล้วลองใหม่");
-          } else if (code === "auth/unauthorized-domain") {
-            emit("OnJsAuthError", "โดเมนนี้ยังไม่ได้เพิ่มใน Authorized domains ของ Firebase");
-          } else if (code === "auth/operation-not-allowed") {
-            emit("OnJsAuthError", "ยังไม่ได้เปิดใช้งาน Google Sign-in ใน Firebase Console");
-          } else {
-            emit("OnJsAuthError", "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
-          }
-        }
+      signInWithGoogle() {
+        runGooglePopupFlow(false);
       },
       async signOut() {
         if (!auth) return;
